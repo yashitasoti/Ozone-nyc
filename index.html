@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sky Check New York</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{box-sizing:border-box;--bg:#fff;--ink:#22164a;--soft:#f0ebff;--act:#5b2bd6;--on:#fff;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#140d2e;--ink:#f3efff;--soft:#251a4d;--act:#ffd166;--on:#22164a;color-scheme:dark}}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif}
+main{max-width:34rem;margin:0 auto}
+#view{position:relative;height:74vh;min-height:32rem;overflow:hidden;color:#fff;text-align:center;background:linear-gradient(#1b0b57,#6a37c9 50%,#ff8a7a 90%,#ffd166);border-radius:0 0 2rem 2rem;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+video,canvas{position:absolute;inset:0;width:100%;height:100%}
+video{object-fit:cover;display:none}
+#hud{position:relative;padding:1rem;pointer-events:none;text-shadow:0 2px 8px #0009}
+h1{margin:0;font-size:2.2rem}
+#uv{font-size:6rem;font-weight:600;line-height:1.05}
+#hud p{margin:.1rem}
+section{padding:1rem}
+h2{font-size:1.25rem;margin:.5rem 0}
+button{font:700 1rem Nunito,system-ui,sans-serif;border:2px solid var(--act);background:var(--act);color:var(--on);border-radius:2rem;padding:.6rem 1.1rem;margin:0 .35rem .5rem 0;cursor:pointer}
+.gear{background:var(--soft);color:var(--ink);border-color:transparent}
+.gear[aria-pressed=true]{background:var(--act);color:var(--on)}
+input{width:100%;accent-color:var(--act)}
+meter{width:100%;height:1.2rem}
+a{color:var(--act)}
+small{display:block}
+h1,h2,#uv,summary{font-family:"Baloo 2",system-ui,sans-serif;font-weight:800}
+h1{font-size:clamp(1.6rem,8.2vw,2.6rem);line-height:1.05;background:linear-gradient(90deg,#fff,#ffe58f,#ffb3d1);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 6px #0008)}
+h2{font-size:1.5rem}
+#uv{font-size:7rem;text-shadow:0 0 24px #ffd166,0 3px 8px #0008}
+#mode,#level{font-weight:700}
+#action{font-size:1.15rem;font-weight:700;max-width:20rem;margin:.4rem auto}
+summary{font-size:1.2rem;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<div id="view">
+  <video id="cam" playsinline muted></video>
+  <canvas id="fx" aria-label="Illustration of UV as sparkling beams. Tap to make a burst."></canvas>
+  <div id="hud">
+    <h1>Sky Check New York</h1>
+    <p id="mode">Forecast for Midtown</p>
+    <div id="uv">…</div>
+    <p>UV Index <span id="level"></span></p>
+    <p id="action"></p>
+  </div>
+</div>
+<section>
+  <h2>Guess the sky</h2>
+  <p>Will today’s peak UV be higher or lower than yesterday’s?</p>
+  <div id="guesses"><button data-g="higher">Higher</button><button data-g="same">About the same</button><button data-g="lower">Lower</button></div>
+  <p id="answer" role="status"></p>
+  <button id="game">Play Catch the Rays</button><button id="sound" class="gear" aria-pressed="true">Sound on</button>
+  <p id="score" role="status">Tap a building to light it up and hear its note.</p>
+  <h2>Build your sun shield</h2>
+  <div id="gear"></div>
+  <meter id="meter" min="0" max="4" value="0" aria-label="Protection habits chosen"></meter>
+  <p id="shield" role="status">Tap an item and watch the sparkles bounce off.</p>
+  <small>This is an illustration. Protection lowers your UV exposure but doesn’t block all of it.</small>
+  <details>
+    <summary>Rays and what to use</summary>
+    <p><b>UVA</b> reaches deeper into skin and adds to aging and skin cancer risk. <b>UVB</b> is the main cause of sunburn. Ozone absorbs much of the UVB but little of the UVA. Ozone and the atmosphere block UVC from the sun.</p>
+    <p><b>Skin:</b> broad-spectrum sunscreen, SPF 30 or higher, reapplied every 2 hours and after swimming or sweating.</p>
+    <p><b>Clothing:</b> long sleeves in tightly woven or UPF 50 fabric, and a wide-brimmed hat.</p>
+    <p><b>Eyes:</b> sunglasses labeled 100% UV protection or UV400.</p>
+    <p><b>Babies under 6 months:</b> keep them in shade and covered, and ask a pediatrician before using sunscreen.</p>
+  </details>
+  <h2>Try a sunnier day</h2>
+  <label for="try">Preview UV level</label>
+  <input id="try" type="range" min="0" max="11" value="0">
+  <button id="live">Back to today’s forecast</button>
+  <h2>Look around</h2>
+  <button id="motion">Use phone tilt</button><button id="camera">Use camera</button>
+  <p id="status" role="status">UV is invisible, so the beams are drawn. Never point your phone at the sun.</p>
+  <p>Satellite ozone readings are not connected yet.</p>
+  <small>UV data: <a href="https://open-meteo.com/">Open-Meteo</a>, from CAMS ENSEMBLE data.</small>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const URL_UV='https://air-quality-api.open-meteo.com/v1/air-quality?latitude=40.75&longitude=-73.98&current=uv_index&timezone=America%2FNew_York';
+let live=null,liveTime='',failed=false,preview=false,shown=0,tiltY=0;
+function render(u,label){
+  shown=u||0;$('mode').textContent=label;
+  if(u===null){$('uv').textContent='?';$('level').textContent='unavailable';$('action').textContent=failed?'The forecast didn’t load. Reload to try again.':'Loading the forecast…';return}
+  $('uv').textContent=Math.round(u*10)/10;
+  $('level').textContent=u<3?'(low)':u<6?'(moderate)':u<8?'(high)':u<11?'(very high)':'(extreme)';
+  $('action').textContent=u===0?'No UV right now. The sky is resting.':u<3?'Low. Sunglasses help on bright days.':'Cover up, find shade and use sunscreen.';
+}
+const showLive=()=>{preview=false;render(live,live===null?'Forecast for Midtown':'Forecast for Midtown at '+liveTime)};
+async function load(){
+  try{const r=await fetch(URL_UV);if(!r.ok)throw 0;const d=(await r.json()).current;if(typeof d.uv_index!=='number')throw 0;live=d.uv_index;liveTime=d.time.slice(11);failed=false}
+  catch(e){live=null;failed=true}
+  if(!preview)showLive();
+}
+$('try').oninput=e=>{preview=true;render(+e.target.value,'Preview only, not today’s UV')};
+$('live').onclick=()=>{$('try').value=0;showLive()};
+// Sounds are made in the browser, so there are no audio files
+let audio,muted=false;
+function tone(f,len=.18,type='sine',when=0){
+  if(muted)return;
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();
+  const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime+when;
+  o.type=type;o.frequency.value=f;v.gain.setValueAtTime(.15,t);v.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(v).connect(audio.destination);o.start(t);o.stop(t+len)}catch(e){}
+}
+const tune=n=>n.forEach((f,i)=>tone(f,.25,'triangle',i*.1));
+$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',!muted);tone(660)};
+// New York skyline: [left, width, height, shape], as fractions of the view width
+const city=[[0,.09,.2,''],[.08,.1,.34,'tank'],[.17,.11,.56,'empire'],[.27,.09,.25,''],[.35,.08,.17,'tank'],[.57,.08,.2,''],[.64,.11,.44,'chrysler'],[.74,.12,.62,'wtc'],[.85,.08,.27,'tank'],[.92,.09,.19,'']];
+const lit=new Set([1,7]);
+function skyline(){
+  const k=Math.min(W,420);
+  city.forEach(([l,w,ht,s],i)=>{const x=l*W,bw=w*W,bh=ht*k,y=H-bh;
+    g.fillStyle=i%2?'#1c0f45':'#140935';
+    if(s==='wtc'){g.beginPath();g.moveTo(x,H);g.lineTo(x+bw*.2,y);g.lineTo(x+bw*.8,y);g.lineTo(x+bw,H);g.fill();g.fillRect(x+bw/2-1,y-34,2,34)}
+    else g.fillRect(x,y,bw,bh);
+    if(s==='empire'){g.fillRect(x+bw*.2,y-18,bw*.6,18);g.fillRect(x+bw*.35,y-32,bw*.3,14);g.fillRect(x+bw/2-1,y-58,2,26)}
+    if(s==='chrysler'){for(let j=0;j<3;j++){g.beginPath();g.arc(x+bw/2,y-j*11,bw*(.5-j*.13),Math.PI,0);g.fill()}g.fillRect(x+bw/2-1,y-52,2,30)}
+    if(s==='tank'){g.fillRect(x+bw*.3,y-14,bw*.4,11);g.fillRect(x+bw*.35,y-4,2,4);g.fillRect(x+bw*.62,y-4,2,4)}
+    g.fillStyle=lit.has(i)?'#ffd166':'rgba(255,255,255,.14)';
+    for(let wy=y+9;wy<H-8;wy+=13)for(let wx=x+bw*.25;wx<x+bw*.75;wx+=9)g.fillRect(wx,wy,4,6);
+  });
+}
+// Catch the Rays: a 20 second tapping game
+let drops=[],playing=false,points=0,ends=0,next=0;
+const tips=['Shade helps most when the sun is strong.','UV can reach you through clouds.','Snow reflects UV back toward you.','Sunscreen needs reapplying every 2 hours.'];
+function best(n){try{const b=Math.max(n,+localStorage.getItem('best')||0);localStorage.setItem('best',b);return b}catch(e){return n}}
+$('game').onclick=()=>{playing=true;$('action').style.visibility='hidden';points=0;drops=[];ends=performance.now()+20000;next=0;tune([523,659,784]);$('view').scrollIntoView();$('game').disabled=true};
+function play(now){
+  if(!playing)return;
+  const left=Math.ceil((ends-now)/1000);
+  if(left<=0){playing=false;$('action').style.visibility='';drops=[];$('game').disabled=false;tune([784,659,523,1047]);
+    $('score').textContent='You caught '+points+'. Best: '+best(points)+'. '+tips[points%tips.length];return}
+  if(now>next){drops.push({x:30+Math.random()*(W-60),y:H*.45,v:1.2+Math.random()*1.6});next=now+550}
+  drops=drops.filter(d=>(d.y+=d.v)<H);
+  drops.forEach(d=>{star(d.x,d.y,20,'#ffd166');star(d.x,d.y,9,'#fff')});
+  g.fillStyle='#fff';g.font='700 20px Nunito,sans-serif';g.textAlign='center';g.fillText('Tap the sparkles: '+points+'   '+left+'s',W/2,H*.44);
+}
+const on=new Set();
+['Sunscreen SPF 30+','Wide-brimmed hat','UV400 sunglasses','Long sleeves'].forEach(n=>{
+  const b=document.createElement('button');b.className='gear';b.textContent=n;b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{on.has(n)?on.delete(n):on.add(n);on.size===4?tune([523,659,784,1047]):tone(on.has(n)?880:330);b.setAttribute('aria-pressed',on.has(n));$('meter').value=on.size;
+    $('shield').textContent=on.size===4?'Full kit on. Add shade for extra protection.':on.size+' of 4 added to your shield.'};
+  $('gear').append(b)});
+// Sparkly beams: an illustration whose density follows the UV level
+const cv=$('fx'),g=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W,H,sparks=[];
+function size(){const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
+function star(x,y,r,color){g.fillStyle=color;g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,q=i%2?r*.3:r;g.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}g.fill()}
+function burst(x,y,n){for(let i=0;i<n;i++)sparks.push({x,y,vx:Math.random()*4-2,vy:Math.random()*4-2,life:1})}
+function draw(t){
+  const now=t;if(calm)t=0;g.clearRect(0,0,W,H);skyline();
+  const n=shown>0?Math.min(11,Math.ceil(shown)+1):0,R=Math.min(W*.4,150),cx=W/2,cy=H-20,shield=on.size>0;
+  for(let i=0;i<n;i++){
+    const x=W*(i+.5)/n,sx=x+tiltY;
+    let end=H;if(shield&&Math.abs(sx-cx)<R)end=cy-Math.sqrt(R*R-(sx-cx)**2);
+    const beam=g.createLinearGradient(0,0,0,end);beam.addColorStop(0,'rgba(199,140,255,0)');beam.addColorStop(1,'rgba(255,224,130,.55)');
+    g.strokeStyle=beam;g.lineWidth=3+shown/2;g.beginPath();g.moveTo(sx-30,0);g.lineTo(sx,end);g.stroke();
+    for(let k=0;k<3;k++){const p=(t/2600+i*.37+k/3)%1;star(sx-30*(1-p),end*p,3+4*Math.abs(Math.sin(t/200+i+k)),'#fff6c9')}
+    if(!calm&&shield&&end<H&&Math.random()<.04*on.size)burst(sx,end,2);
+  }
+  if(shield){g.strokeStyle=`rgba(125,255,224,${.25+on.size*.18})`;g.lineWidth=3+on.size*3;g.beginPath();g.arc(cx,cy,R,Math.PI,0);g.stroke()}
+  g.fillStyle='#fff';g.beginPath();g.arc(cx,cy-62,15,0,7);g.fill();g.fillRect(cx-13,cy-45,26,45);
+  sparks=sparks.filter(s=>(s.life-=.025)>0);
+  sparks.forEach(s=>{s.x+=s.vx;s.y+=s.vy;g.globalAlpha=s.life;star(s.x,s.y,6,'#ffd166');g.globalAlpha=1});
+  play(now);
+  requestAnimationFrame(draw);
+}
+cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  if(playing){const i=drops.findIndex(d=>Math.hypot(d.x-x,d.y-y)<36);if(i>=0){drops.splice(i,1);points++;burst(x,y,14);tone(600+points*30)}return}
+  const k=Math.min(W,420),b=city.findIndex(([l,w,ht])=>x>=l*W&&x<=(l+w)*W&&y>=H-ht*k);
+  if(b>=0){lit.has(b)?lit.delete(b):lit.add(b);tone([262,294,330,392,440,523,587,659,784,880][b],.4,'triangle')}else{tone(1200,.12);tone(1600,.12,'sine',.06)}
+  if(!calm)burst(x,y,18)};
+addEventListener('resize',size);
+$('motion').onclick=async()=>{let got=false;const no=()=>$('status').textContent='Phone tilt isn’t available. You can still tap the sky.';
+  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')return no();
+  addEventListener('deviceorientation',e=>{if(e.gamma===null)return;got=true;tiltY=e.gamma*1.5;$('status').textContent='Tilt your phone left and right to sway the beams.'});
+  setTimeout(()=>{if(!got)no()},1500)}catch(e){no()}};
+$('camera').onclick=async()=>{const v=$('cam');try{v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.style.display='block';await v.play();$('status').textContent='Camera is on. Never point it at the sun.'}
+  catch(e){v.style.display='none';$('status').textContent='Camera unavailable. Check your browser permission.'}};
+// Guess the sky: one guess a day, checked against the hourly forecast
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date());
+function saved(v){try{if(v)localStorage.setItem('guess',JSON.stringify(v));return JSON.parse(localStorage.getItem('guess'))}catch(e){return null}}
+const buttons=[...document.querySelectorAll('[data-g]')];
+async function reveal(guess){
+  buttons.forEach(b=>b.disabled=true);$('answer').textContent='Checking the forecast…';
+  try{
+    const r=await fetch(URL_UV.replace('&current=uv_index','&hourly=uv_index,uv_index_clear_sky&past_days=1&forecast_days=1'));if(!r.ok)throw 0;
+    const d=(await r.json()).hourly,day=today();
+    const peak=(key,isToday)=>{const v=d[key].filter((x,i)=>d.time[i].startsWith(day)===isToday&&typeof x==='number');if(!v.length)throw 0;return Math.max(...v)};
+    const now=peak('uv_index',true),before=peak('uv_index',false),clear=peak('uv_index_clear_sky',true);
+    const diff=Math.round((now-before)*10)/10,result=diff>.3?'higher':diff<-.3?'lower':'same';
+    const words=result==='same'?'about the same as':result+' than';
+    $('answer').textContent=(guess===result?'You got it! ':'Not this time. ')+'Today’s forecast peak is '+now.toFixed(1)+', '+words+' yesterday’s '+before.toFixed(1)+'. '+(clear-now>.3?'Without clouds, today could reach '+clear.toFixed(1)+'.':'Clouds aren’t expected to change today’s peak much.')+' Come back tomorrow for a new guess.';
+    saved({day,guess});tune(guess===result?[523,659,784,1047]:[392,330]);
+  }catch(e){$('answer').textContent='The forecast didn’t load. Try your guess again.';buttons.forEach(b=>b.disabled=false)}
+}
+buttons.forEach(b=>b.onclick=()=>reveal(b.dataset.g));
+size();render(null,'Forecast for Midtown');requestAnimationFrame(draw);load();if(saved()&&saved().day===today()){muted=true;reveal(saved().guess).then(()=>muted=false)}setInterval(load,15*60*1000);
+</script>
+</body>
+</html>
